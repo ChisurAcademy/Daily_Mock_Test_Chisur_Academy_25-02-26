@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chisur Academy | Daily Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* Maroon + White theme */
+            --bg: #ffffff;
+            --bg-secondary: #f8f8f8;
+            --fg: #1a1a1f;
+            --muted: #6b6b7a;
+
+            --accent: #800000;
+            --accent-glow: rgba(128, 0, 0, 0.15);
+
+            --card: #ffffff;
+            --border: #e5e5ea;
+
+            --success: #22c55e;
+            --success-bg: rgba(34, 197, 94, 0.1);
+            --error: #ef4444;
+            --error-bg: rgba(239, 68, 68, 0.1);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .font-serif { font-family: 'Instrument Serif', serif; }
+
+        .bg-pattern {
+            position: fixed;
+            inset: 0;
+            background-image:
+                radial-gradient(ellipse 80% 50% at 50% -20%, rgba(128, 0, 0, 0.12), transparent),
+                radial-gradient(ellipse 60% 40% at 80% 100%, rgba(128, 0, 0, 0.10), transparent);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .grid-overlay {
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(0,0,0,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,0,0,0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .quiz-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+        }
+
+        @media (hover: hover) {
+            .quiz-card:hover {
+                border-color: rgba(128, 0, 0, 0.35);
+                box-shadow: 0 0 30px rgba(128, 0, 0, 0.10);
+            }
+        }
+
+        .option-btn {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .option-btn::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, var(--accent-glow), transparent);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        @media (hover: hover) {
+            .option-btn:hover:not(:disabled) {
+                border-color: var(--accent);
+                transform: translateX(4px);
+                background: #fff;
+            }
+            .option-btn:hover::before { opacity: 1; }
+        }
+
+        .option-btn.selected {
+            border-color: var(--accent);
+            background: rgba(128, 0, 0, 0.10);
+        }
+
+        .option-btn.review-correct {
+            border-color: var(--success);
+            background: var(--success-bg);
+        }
+
+        .option-btn.review-wrong {
+            border-color: var(--error);
+            background: var(--error-bg);
+        }
+
+        .progress-bar {
+            background: var(--border);
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            background: linear-gradient(90deg, var(--accent), #a00000);
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .fade-in { animation: fadeIn 0.5s ease forwards; }
+        .slide-up { animation: slideUp 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .score-reveal { animation: scoreReveal 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+        @keyframes scoreReveal {
+            0% { transform: scale(0.5); opacity: 0; }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .timer-warning {
+            color: var(--error);
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.05); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        .focus-ring:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        .stagger-1 { animation-delay: 0.1s; opacity: 0; }
+        .stagger-2 { animation-delay: 0.2s; opacity: 0; }
+        .stagger-3 { animation-delay: 0.3s; opacity: 0; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-secondary); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <div class="bg-pattern"></div>
+    <div class="grid-overlay"></div>
+
+    <div class="relative z-10 min-h-screen flex flex-col">
+        <!-- Header -->
+        <header class="border-b border-[--border] bg-[--bg]/80 backdrop-blur-xl sticky top-0 z-50">
+            <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+
+                <div class="flex items-center gap-1 sm:gap-2">
+                    <button id="backBtnHeader" onclick="goHome()" class="hidden p-2 rounded-lg text-[--muted] hover:text-[--fg] hover:bg-[--bg-secondary] transition-all focus-ring" aria-label="Back to Home">
+                        <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                        </svg>
+                    </button>
+
+                    <button id="homeLogoBtn" onclick="goHome()" class="flex items-center gap-2 sm:gap-3 hover:opacity-80 transition-opacity focus-ring rounded-lg" aria-label="Go to Home">
+                        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg overflow-hidden flex items-center justify-center bg-[--bg-secondary] border border-[--border]">
+                            <img src="https://z-cdn-media.chatglm.cn/files/860e23eb-0854-488c-9c2d-7057056263ee.png?auth_key=1871674731-7b44bff3d87b42e4a606c7266306f14b-0-4db78c5284d24ad3f3fee715e21d3ee7" alt="Chisur Academy Logo" class="w-full h-full object-cover">
+                        </div>
+                        <div class="text-left">
+                            <h1 class="text-sm sm:text-base md:text-lg font-semibold tracking-tight">Chisur Academy</h1>
+                            <p class="hidden sm:block text-xs text-[--muted]">Jaintia Hills</p>
+                        </div>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <div id="timerContainer" class="hidden items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-[--bg-secondary] border border-[--border]">
+                        <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[--muted]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <span id="timerDisplay" class="font-mono text-sm sm:text-base font-medium text-[--fg]">10:00</span>
+                    </div>
+                    <div class="hidden md:block text-right">
+                        <p class="text-sm text-[--muted]">Daily Quiz - Chisur Academy</p>
+                        <p class="text-xs text-[--accent]">25 February 2026</p>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-grow w-full max-w-4xl lg:max-w-5xl mx-auto px-4 py-6 sm:py-8 md:py-10">
+
+            <!-- Start Screen -->
+            <div id="startScreen" class="text-center py-4 sm:py-8">
+                <div class="mb-6 sm:mb-8 slide-up stagger-1">
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 mx-auto rounded-2xl overflow-hidden border-2 border-[--border] shadow-lg bg-white">
+                        <img src="https://z-cdn-media.chatglm.cn/files/860e23eb-0854-488c-9c2d-7057056263ee.png?auth_key=1871674731-7b44bff3d87b42e4a606c7266306f14b-0-4db78c5284d24ad3f3fee715e21d3ee7" alt="Chisur Academy Logo" class="w-full h-full object-cover">
+                    </div>
+                </div>
+
+                <p class="text-[--muted] text-xs sm:text-sm uppercase tracking-widest mb-3 sm:mb-4 slide-up stagger-1">Test Your Knowledge</p>
+                <h2 class="font-serif text-4xl sm:text-5xl md:text-6xl lg:text-7xl mb-4 sm:mb-6 slide-up stagger-2">Daily Quiz - Chisur Academy</h2>
+
+                <p class="text-[--muted] text-base sm:text-lg max-w-md mx-auto mb-6 sm:mb-8 slide-up stagger-3">
+                    Challenge yourself with today's Current Affairs, General Studies, and General Awareness questions.
+                </p>
+
+                <div class="bg-[--bg-secondary] border border-[--border] rounded-lg sm:rounded-xl p-3 sm:p-4 max-w-md mx-auto mb-8 sm:mb-12 slide-up stagger-3">
+                    <p class="text-xs sm:text-sm text-[--muted]">Time limits vary: <span class="text-[--accent] font-semibold">10, 9, or 8 minutes</span></p>
+                </div>
+
+                <!-- Category Selection -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 max-w-3xl mx-auto mb-8 sm:mb-12">
+                    <button onclick="selectCategory('current')" class="quiz-card rounded-lg sm:rounded-xl p-5 sm:p-6 text-left focus-ring slide-up stagger-1">
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-[--accent]/10 flex items-center justify-center mb-3 sm:mb-4">
+                            <svg class="w-5 h-5 sm:w-6 sm:h-6 text-[--accent]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"/>
+                            </svg>
+                        </div>
+                        <h3 class="font-semibold text-base sm:text-lg mb-1">Current Affairs</h3>
+                        <p class="text-xs sm:text-sm text-[--muted]">10 Questions • 10 Min</p>
+                    </button>
+
+                    <button onclick="selectCategory('studies')" class="quiz-card rounded-lg sm:rounded-xl p-5 sm:p-6 text-left focus-ring slide-up stagger-2">
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-[--accent]/10 flex items-center justify-center mb-3 sm:mb-4">
+                            <svg class="w-5 h-5 sm:w-6 sm:h-6 text-[--accent]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998a12.078 12.078 0 01.665-6.479L12 14z"/>
+                            </svg>
+                        </div>
+                        <h3 class="font-semibold text-base sm:text-lg mb-1">General Studies</h3>
+                        <p class="text-xs sm:text-sm text-[--muted]">10 Questions • 10 Min</p>
+                    </button>
+
+                    <button onclick="selectCategory('awareness')" class="quiz-card rounded-lg sm:rounded-xl p-5 sm:p-6 text-left focus-ring slide-up stagger-3 md:col-span-2 lg:col-span-1">
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-[--accent]/10 flex items-center justify-center mb-3 sm:mb-4">
+                            <svg class="w-5 h-5 sm:w-6 sm:h-6 text-[--accent]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                        </div>
+                        <h3 class="font-semibold text-base sm:text-lg mb-1">General Awareness</h3>
+                        <p class="text-xs sm:text-sm text-[--muted]">8 Questions • 8 Min</p>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quiz Screen -->
+            <div id="quizScreen" class="hidden">
+                <div class="mb-4 sm:mb-6">
+                    <button onclick="goHome()" class="flex items-center gap-2 text-[--muted] hover:text-[--accent] transition-colors group focus-ring rounded-lg p-1 -ml-1">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                        </svg>
+                        <span class="font-medium text-xs sm:text-sm uppercase tracking-wider">Back to Categories</span>
+                    </button>
+                </div>
+
+                <div class="mb-6 sm:mb-8">
+                    <div class="flex items-center justify-between mb-2 sm:mb-3">
+                        <span id="categoryLabel" class="text-xs sm:text-sm font-medium text-[--accent]">Current Affairs</span>
+                        <span class="text-xs sm:text-sm text-[--muted]"><span id="currentQ">1</span> of <span id="totalQ">10</span></span>
+                    </div>
+                    <div class="progress-bar h-1 rounded-full">
+                        <div id="progressFill" class="progress-fill h-full rounded-full" style="width: 10%"></div>
+                    </div>
+                </div>
+
+                <div class="quiz-card rounded-xl sm:rounded-2xl p-5 sm:p-6 md:p-8 mb-4 sm:mb-6">
+                    <p id="questionNumber" class="text-[10px] sm:text-xs uppercase tracking-widest text-[--muted] mb-3 sm:mb-4">Question 01</p>
+                    <h3 id="questionText" class="text-base sm:text-lg md:text-xl font-medium leading-relaxed mb-5 sm:mb-8"></h3>
+
+                    <div id="optionsContainer" class="space-y-2 sm:space-y-3" role="radiogroup" aria-label="Answer options"></div>
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <button id="prevBtn" onclick="prevQuestion()" class="px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg border border-[--border] text-[--muted] hover:text-[--fg] hover:border-[--fg] transition-all focus-ring disabled:opacity-30 disabled:cursor-not-allowed text-sm sm:text-base" disabled>
+                        Previous
+                    </button>
+                    <button id="nextBtn" onclick="nextQuestion()" class="px-6 sm:px-8 py-2.5 sm:py-3 rounded-lg bg-[--accent] text-white font-medium hover:bg-[#a00000] transition-all focus-ring disabled:opacity-30 disabled:cursor-not-allowed text-sm sm:text-base" disabled>
+                        Next
+                    </button>
+                </div>
+            </div>
+
+            <!-- Result Screen -->
+            <div id="resultScreen" class="hidden py-4 sm:py-8">
+                <div class="mb-4 sm:mb-6">
+                    <button onclick="goHome()" class="flex items-center gap-2 text-[--muted] hover:text-[--accent] transition-colors group focus-ring rounded-lg p-1 -ml-1">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                        </svg>
+                        <span class="font-medium text-xs sm:text-sm uppercase tracking-wider">Back to Categories</span>
+                    </button>
+                </div>
+
+                <div class="text-center mb-8 sm:mb-12">
+                    <div id="resultHeader" class="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-[--accent]/10 text-[--accent] text-xs sm:text-sm mb-6 sm:mb-8">
+                        <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <span id="resultStatusText">Quiz Completed</span>
+                    </div>
+
+                    <div class="score-reveal mb-6 sm:mb-8">
+                        <p class="text-[--muted] text-sm sm:text-base mb-1 sm:mb-2">Your Score</p>
+                        <p class="font-serif text-6xl sm:text-7xl md:text-8xl lg:text-9xl">
+                            <span id="scoreValue">0</span><span class="text-[--muted] text-2xl sm:text-3xl">/<span id="totalMarks">10</span></span>
+                        </p>
+                    </div>
+
+                    <div id="scoreMessage" class="text-base sm:text-lg md:text-xl text-[--muted] mb-6 sm:mb-8"></div>
+
+                    <div class="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center px-4 sm:px-0">
+                        <button onclick="restartQuiz()" class="px-6 sm:px-8 py-3 sm:py-4 rounded-lg sm:rounded-xl bg-[--accent] text-white font-medium hover:bg-[#a00000] transition-all focus-ring text-sm sm:text-base">
+                            Try Again
+                        </button>
+                        <button onclick="goHome()" class="px-6 sm:px-8 py-3 sm:py-4 rounded-lg sm:rounded-xl border border-[--border] text-[--fg] font-medium hover:border-[--fg] transition-all focus-ring text-sm sm:text-base">
+                            Back to Home
+                        </button>
+                    </div>
+                </div>
+
+                <div class="border-t border-[--border] pt-8 sm:pt-12 mt-8 sm:mt-12">
+                    <h3 class="font-serif text-2xl sm:text-3xl mb-1 sm:mb-2">Review Your Answers</h3>
+                    <p class="text-[--muted] text-sm sm:text-base mb-6 sm:mb-8">Check the correct answers below.</p>
+
+                    <div id="reviewContainer" class="space-y-4 sm:space-y-6"></div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="border-t border-[--border] py-4 text-center text-xs text-[--muted] bg-[--bg]/50 mt-auto">
+            © <span id="footerYear"></span> Chisur Academy, Jaintia Hills. All rights reserved.
+        </footer>
+    </div>
+
+    <script>
+       // ==========================================
+        // QUIZ DATA (UPDATED: 25 February 2026)
+        // ==========================================
+        const quizData = {
+            current: {
+                name: "Current Affairs",
+                timeLimit: 600, // 10 minutes
+                questions: [
+                    {
+                        q: "Mukul Roy, who passed away in February 2026, was popularly known as:",
+                        options: ["Bengal Tiger", "Iron Man of Bengal", "Chanakya of Bengal", "Netaji of Bengal"],
+                        correct: 2
+                    },
+                    {
+                        q: "Who released the book <i>Atal Bihari Vajpayee: The Eternal Statesman</i> in New Delhi?",
+                        options: ["Jagdeep Dhankar", "Narendra Modi", "Droupadi Murmu", "C. P. Radhakrishnan"],
+                        correct: 3
+                    },
+                    {
+                        q: "The 16th edition of Exercise Vajra Prahar (2026) is being held in which state?",
+                        options: ["Himachal Pradesh", "Rajasthan", "Meghalaya", "Punjab"],
+                        correct: 0
+                    },
+                    {
+                        q: "Which country will host the AI Summit 2027?",
+                        options: ["Switzerland", "Germany", "UAE", "Singapore"],
+                        correct: 0
+                    },
+                    {
+                        q: "Which state government launched the ‘Meri Rasoi’ scheme in 2026?",
+                        options: ["Haryana", "Rajasthan", "Uttar Pradesh", "Punjab"],
+                        correct: 3
+                    },
+                    {
+                        q: "Which British architect’s statue at Rashtrapati Bhavan is being replaced with a statue of C. Rajagopalachari?",
+                        options: ["Christopher Wren", "Edwin Lutyens", "Charles Correa", "Le Corbusier"],
+                        correct: 1
+                    },
+                    {
+                        q: "When was the Central Excise Day 2026 observed recently in India?",
+                        options: ["21 February 2026", "24 February 2026", "22 February 2026", "23 February 2026"],
+                        correct: 1
+                    },
+                    {
+                        q: "Recently, Rob Jetten has become the youngest-ever Prime Minister of which country?",
+                        options: ["Germany", "Sweden", "Netherlands", "Belgium"],
+                        correct: 2
+                    },
+                    {
+                        q: "Recently, which village in Maharashtra declared itself a “caste-free” village through a unanimous Gram Sabha resolution?",
+                        options: ["Piplantri", "Sundala", "Shani Shingnapur", "Ralegan Siddhi"],
+                        correct: 1
+                    },
+                    {
+                        q: "Which community-driven initiative was launched in Palamau Tiger Reserve to empower women for forest and wildlife conservation?",
+                        options: ["Vanjeevi Didi", "Green Sakhi", "Tiger Mitra", "Jungle Saathi"],
+                        correct: 0
+                    }
+                ]
+            },
+            studies: {
+                name: "General Studies (History)",
+                timeLimit: 600, // 10 minutes
+                questions: [
+                    {
+                        q: "Operation Rubicon was the code word proposed to be adopted by British army and Government in India with reference to which of the following?",
+                        options: ["Gandhi’s fast unto death in Jail", "Activities of Jai Prakash Narayan", "Gandhi’s participation in Round Table Conference", "None of the above"],
+                        correct: 2
+                    },
+                    {
+                        q: "The battle of Khanwa in 1527 was fought between–",
+                        options: ["Babur and Rana Sanga", "Ibrahim Lodi and Rana Sanga", "Humayun and Sher Shah", "Humayun and Nusrat Shah"],
+                        correct: 0
+                    },
+                    {
+                        q: "Which of the following is not matched correctly?",
+                        options: ["August Offer – 1940", "Quit India Movement – 1942", "Individual Satyagraha – 1940-41", "Cripps-Proposal – 1943"],
+                        correct: 3
+                    },
+                    {
+                        q: "Which of the following is not matched correctly?",
+                        options: ["Champaran Satyagraha – 1917", "Mill Ahmedabad strike – 1918", "Kheda Satyagraha – 1919", "Rowlatt act – 1919"],
+                        correct: 2
+                    },
+                    {
+                        q: "“Bagh-e Babur” where Babur is buried is located at?",
+                        options: ["Tashkent", "Karachi", "Lahore", "Kabul"],
+                        correct: 3
+                    },
+                    {
+                        q: "In the third war of Panipat, the Maratha army was conducted by–",
+                        options: ["Dattaji Scindia", "Vishwas rao", "Sadashiv Rao", "Malhar rao Holkar"],
+                        correct: 2
+                    },
+                    {
+                        q: "Prince Salim was later called Emperor –",
+                        options: ["Babur", "Humayun", "Jahangir", "Akbar"],
+                        correct: 2
+                    },
+                    {
+                        q: "According to the categories of land mentioned in the Chola inscriptions, ______ was known as the land for the maintenance of schools?",
+                        options: ["Vellanvagai", "Brahmadeya", "Shalabhoga", "Devadana"],
+                        correct: 2
+                    },
+                    {
+                        q: "Who has built the Vijay Stambha (Tower of Victory) in Chittorgarh?",
+                        options: ["Maharana Pratap", "Rana Kumbha", "Rana Sanga", "Kunwar Durjan Singh"],
+                        correct: 1
+                    },
+                    {
+                        q: "In 1920, which of the following changed its name to “Swarajya Sabha”?",
+                        options: ["All India Home Rule League", "Hindu Mahasabha", "South Indian Liberal Federation", "The Servants of India Society"],
+                        correct: 0
+                    }
+                ]
+            },
+            awareness: {
+                name: "General Awareness",
+                timeLimit: 480, // 8 minutes
+                questions: [
+                    {
+                        q: "Bihar declared Naxal-free after last surrender. In context to the same tell us, the Naxalbari uprising of 1967 was led by:",
+                        options: ["Charu Majumdar", "Kanu Sanyal", "Jangal Santhal", "Vinod Mishra"],
+                        correct: 0
+                    },
+                    {
+                        q: "Vasai’s 475-year-old Cathedral wins UNESCO Heritage Award. In context to the same tell us, the 475-year-old Vasai Cathedral in Maharashtra is officially known as:",
+                        options: ["St. Francis Xavier Cathedral", "St. Joseph’s Cathedral", "Our Lady of Grace Cathedral", "St. Anthony of Padua Cathedral"],
+                        correct: 2
+                    },
+                    {
+                        q: "New 3mm crab species discovered in Lakshadweep. In context to the same tell us, crabs belong to which phylum in the animal kingdom?",
+                        options: ["Arthropoda", "Chordata", "Mollusca", "Annelida"],
+                        correct: 0
+                    },
+                    {
+                        q: "78th Zomi National Day celebrated in Manipur. In context to the same tell us, the Zomi people are part of which larger ethnolinguistic group?",
+                        options: ["Dravidian", "Indo-Aryan", "Austro-Asiatic", "Tibeto-Burman"],
+                        correct: 3
+                    },
+                    {
+                        q: "VP launches coffee table book on Atal Bihari Vajpayee. In context to the same tell us, Atal Bihari Vajpayee was first elected to the Lok Sabha in which year?",
+                        options: ["1952", "1957", "1962", "1967"],
+                        correct: 1
+                    },
+                    {
+                        q: "11th–13th century Hoysala temples in Karnataka gain spotlight for star-shaped architecture and soapstone carvings.<br><br>Consider the following statements regarding Hoysala architecture:<br>(1) It developed mainly between the 11th and 13th centuries A.D. in present-day Karnataka.<br>(2) It is purely based on the northern Nagara style without southern influence.<br>(3) Chloritic schist (soapstone) was widely used, enabling minute sculptural detailing.<br><br>Which of the above is/are correct?",
+                        options: ["Only (1) and (3)", "Only (1) and (2)", "Only (2) and (3)", "None of the above"],
+                        correct: 0
+                    },
+                    {
+                        q: "Health Ministry launches indigenous Td vaccine at CRI Kasauli to boost immunisation programme.<br><br>Consider the following statements regarding Diphtheria:<br>(1) It is caused by toxin-producing strains of <i>Corynebacterium diphtheriae</i>.<br>(2) A thick grey pseudomembrane in the throat is a characteristic clinical feature.<br>(3) Transmission occurs only from individuals who show clear clinical symptoms.<br><br>Which of the above is/are correct?",
+                        options: ["Only (1) and (3)", "Only (1) and (2)", "Only (2) and (3)", "None of the above"],
+                        correct: 1
+                    },
+                    {
+                        q: "PM announces replacement of Edwin Lutyens statue with C. Rajagopalachari at Rashtrapati Bhavan.<br><br>Consider the following statements:<br>(1) C. Rajagopalachari was the first and last Indian Governor-General of independent India.<br>(2) He succeeded Sardar Vallabhbhai Patel as the Union Home Minister.<br>(3) He chaired the Drafting Committee of the Indian Constitution.<br><br>Which of the above is/are correct?",
+                        options: ["Only (1) and (3)", "Only (1) and (2)", "Only (2) and (3)", "None of the above"],
+                        correct: 1
+                    }
+                ]
+            }
+        };
+
+        // State
+        let currentCategory = null;
+        let currentQuestionIndex = 0;
+        let userAnswers = [];
+        let score = 0;
+
+        // Timer State
+        let timerInterval = null;
+        let timeRemaining = 0;
+
+        // DOM Elements
+        const startScreen = document.getElementById('startScreen');
+        const quizScreen = document.getElementById('quizScreen');
+        const resultScreen = document.getElementById('resultScreen');
+        const backBtnHeader = document.getElementById('backBtnHeader');
+        const timerContainer = document.getElementById('timerContainer');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const categoryLabel = document.getElementById('categoryLabel');
+        const currentQEl = document.getElementById('currentQ');
+        const totalQEl = document.getElementById('totalQ');
+        const progressFill = document.getElementById('progressFill');
+        const questionNumber = document.getElementById('questionNumber');
+        const questionText = document.getElementById('questionText');
+        const optionsContainer = document.getElementById('optionsContainer');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const scoreValue = document.getElementById('scoreValue');
+        const scoreMessage = document.getElementById('scoreMessage');
+        const totalMarks = document.getElementById('totalMarks');
+        const reviewContainer = document.getElementById('reviewContainer');
+        const resultStatusText = document.getElementById('resultStatusText');
+
+        function startTimer(duration) {
+            timeRemaining = duration;
+            updateTimerDisplay();
+            timerContainer.classList.remove('hidden');
+            timerContainer.classList.add('flex');
+
+            timerInterval = setInterval(() => {
+                timeRemaining--;
+                updateTimerDisplay();
+
+                if (timeRemaining <= 0) {
+                    clearInterval(timerInterval);
+                    handleTimeUp();
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function resetTimer() {
+            stopTimer();
+            timerContainer.classList.add('hidden');
+            timerContainer.classList.remove('flex');
+            timerDisplay.classList.remove('timer-warning');
+        }
+
+        function updateTimerDisplay() {
+            const minutes = Math.floor(timeRemaining / 60);
+            const seconds = timeRemaining % 60;
+
+            const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            timerDisplay.textContent = formattedTime;
+
+            if (timeRemaining <= 60) {
+                timerDisplay.classList.add('timer-warning');
+            } else {
+                timerDisplay.classList.remove('timer-warning');
+            }
+        }
+
+        function handleTimeUp() {
+            alert("Time's up! The quiz will be submitted automatically.");
+            showResults();
+        }
+
+        function goHome() {
+            resetTimer();
+            currentCategory = null;
+            currentQuestionIndex = 0;
+            userAnswers = [];
+            score = 0;
+
+            startScreen.classList.remove('hidden');
+            startScreen.classList.add('fade-in');
+
+            quizScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+
+            backBtnHeader.classList.add('hidden');
+
+            window.scrollTo(0, 0);
+        }
+
+        function selectCategory(category) {
+            currentCategory = category;
+            currentQuestionIndex = 0;
+            userAnswers = new Array(quizData[category].questions.length).fill(null);
+            score = 0;
+
+            startScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            quizScreen.classList.add('fade-in');
+
+            backBtnHeader.classList.remove('hidden');
+            categoryLabel.textContent = quizData[category].name;
+            totalQEl.textContent = quizData[category].questions.length;
+
+            startTimer(quizData[category].timeLimit);
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            const questions = quizData[currentCategory].questions;
+            const question = questions[currentQuestionIndex];
+
+            currentQEl.textContent = currentQuestionIndex + 1;
+            const progressPercent = ((currentQuestionIndex + 1) / questions.length) * 100;
+            progressFill.style.width = progressPercent + '%';
+
+            questionNumber.textContent = `Question ${String(currentQuestionIndex + 1).padStart(2, '0')}`;
+            questionText.innerHTML = question.q;
+
+            optionsContainer.innerHTML = '';
+            question.options.forEach((option, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn w-full text-left px-4 sm:px-6 py-3 sm:py-4 rounded-lg sm:rounded-xl flex items-center gap-3 sm:gap-4 focus-ring text-sm sm:text-base';
+                btn.setAttribute('role', 'radio');
+                btn.setAttribute('aria-checked', userAnswers[currentQuestionIndex] === index ? 'true' : 'false');
+
+                const isSelected = userAnswers[currentQuestionIndex] === index;
+                if (isSelected) btn.classList.add('selected');
+
+                btn.innerHTML = `
+                    <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-md sm:rounded-lg border border-[--border] flex items-center justify-center text-xs sm:text-sm font-medium shrink-0 ${isSelected ? 'bg-[--accent] border-[--accent] text-white' : ''}">
+                        ${String.fromCharCode(65 + index)}
+                    </span>
+                    <span class="relative z-10">${option}</span>
+                `;
+
+                btn.onclick = () => selectOption(index);
+                optionsContainer.appendChild(btn);
+            });
+
+            prevBtn.disabled = currentQuestionIndex === 0;
+            prevBtn.classList.toggle('opacity-30', currentQuestionIndex === 0);
+
+            if (userAnswers[currentQuestionIndex] !== null) {
+                nextBtn.disabled = false;
+                nextBtn.classList.remove('opacity-30');
+            } else {
+                nextBtn.disabled = true;
+                nextBtn.classList.add('opacity-30');
+            }
+
+            nextBtn.textContent = currentQuestionIndex === questions.length - 1 ? 'Submit' : 'Next';
+        }
+
+        function selectOption(index) {
+            userAnswers[currentQuestionIndex] = index;
+
+            const buttons = optionsContainer.querySelectorAll('.option-btn');
+            buttons.forEach((btn, i) => {
+                const circle = btn.querySelector('span:first-child');
+                if (i === index) {
+                    btn.classList.add('selected');
+                    btn.setAttribute('aria-checked', 'true');
+                    circle.classList.add('bg-[--accent]', 'border-[--accent]', 'text-white');
+                } else {
+                    btn.classList.remove('selected');
+                    btn.setAttribute('aria-checked', 'false');
+                    circle.classList.remove('bg-[--accent]', 'border-[--accent]', 'text-white');
+                }
+            });
+
+            nextBtn.disabled = false;
+            nextBtn.classList.remove('opacity-30');
+        }
+
+        function nextQuestion() {
+            const questions = quizData[currentCategory].questions;
+
+            if (currentQuestionIndex === questions.length - 1) {
+                showResults();
+            } else {
+                currentQuestionIndex++;
+                loadQuestion();
+            }
+        }
+
+        function prevQuestion() {
+            if (currentQuestionIndex > 0) {
+                currentQuestionIndex--;
+                loadQuestion();
+            }
+        }
+
+        function showResults() {
+            stopTimer();
+            const questions = quizData[currentCategory].questions;
+
+            score = 0;
+            questions.forEach((q, i) => {
+                if (userAnswers[i] === q.correct) score++;
+            });
+
+            quizScreen.classList.add('hidden');
+            resultScreen.classList.remove('hidden');
+            resultScreen.classList.add('fade-in');
+
+            backBtnHeader.classList.remove('hidden');
+
+            if (timeRemaining <= 0) {
+                resultStatusText.textContent = "Time's Up!";
+            } else {
+                resultStatusText.textContent = "Quiz Completed";
+            }
+
+            scoreValue.textContent = score;
+            totalMarks.textContent = questions.length;
+
+            const percentage = (score / questions.length) * 100;
+            let message = '';
+            if (percentage >= 90) message = 'Outstanding! You are a true scholar!';
+            else if (percentage >= 70) message = 'Great job! Keep up the excellent work!';
+            else if (percentage >= 50) message = 'Good effort! Room for improvement.';
+            else message = 'Keep learning! Every attempt makes you stronger.';
+
+            scoreMessage.textContent = message;
+
+            generateReview();
+        }
+
+        function generateReview() {
+            const questions = quizData[currentCategory].questions;
+            reviewContainer.innerHTML = '';
+
+            questions.forEach((q, i) => {
+                const userAnswerIndex = userAnswers[i];
+                const isCorrect = userAnswerIndex === q.correct;
+
+                const card = document.createElement('div');
+                card.className = 'quiz-card rounded-lg sm:rounded-xl p-4 sm:p-6 fade-in';
+                card.style.animationDelay = `${i * 0.05}s`;
+                card.style.opacity = '0';
+
+                let optionsHTML = '';
+                q.options.forEach((opt, optIndex) => {
+                    let optionClass = 'option-btn';
+                    let iconHTML = '';
+
+                    if (optIndex === q.correct) {
+                        optionClass += ' review-correct';
+                        iconHTML = `<svg class="w-4 h-4 sm:w-5 sm:h-5 text-[--success] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>`;
+                    } else if (optIndex === userAnswerIndex && !isCorrect) {
+                        optionClass += ' review-wrong';
+                        iconHTML = `<svg class="w-4 h-4 sm:w-5 sm:h-5 text-[--error] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>`;
+                    } else {
+                        iconHTML = `<span class="w-4 h-4 sm:w-5 sm:h-5"></span>`;
+                    }
+
+                    optionsHTML += `
+                        <div class="${optionClass} px-3 sm:px-4 py-2 sm:py-3 rounded-md sm:rounded-lg flex items-center justify-between pointer-events-none text-sm sm:text-base">
+                            <div class="flex items-center gap-2 sm:gap-3">
+                                <span class="w-5 h-5 sm:w-6 sm:h-6 rounded flex items-center justify-center text-[10px] sm:text-xs font-medium border border-[--border]">
+                                    ${String.fromCharCode(65 + optIndex)}
+                                </span>
+                                <span>${opt}</span>
+                            </div>
+                            ${iconHTML}
+                        </div>
+                    `;
+                });
+
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2 sm:gap-4 mb-3 sm:mb-4">
+                        <p class="text-[10px] sm:text-xs uppercase tracking-widest text-[--muted]">Question ${i + 1}</p>
+                        <span class="px-2 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs font-medium ${isCorrect ? 'bg-[--success]/10 text-[--success]' : 'bg-[--error]/10 text-[--error]'}">
+                            ${isCorrect ? 'Correct' : 'Incorrect'}
+                        </span>
+                    </div>
+                    <p class="text-base sm:text-lg font-medium mb-3 sm:mb-4">${q.q}</p>
+                    <div class="space-y-1.5 sm:space-y-2">${optionsHTML}</div>
+                `;
+
+                reviewContainer.appendChild(card);
+            });
+        }
+
+        function restartQuiz() {
+            currentQuestionIndex = 0;
+            userAnswers = new Array(quizData[currentCategory].questions.length).fill(null);
+            score = 0;
+
+            resultScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            quizScreen.classList.add('fade-in');
+
+            startTimer(quizData[currentCategory].timeLimit);
+            loadQuestion();
+        }
+
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if (quizScreen.classList.contains('hidden')) return;
+
+            if (e.key >= '1' && e.key <= '4') {
+                selectOption(parseInt(e.key) - 1);
+            } else if (e.key === 'ArrowRight' || e.key === 'Enter') {
+                if (!nextBtn.disabled) nextQuestion();
+            } else if (e.key === 'ArrowLeft') {
+                if (!prevBtn.disabled) prevQuestion();
+            }
+        });
+
+        // Set current year in footer
+        document.getElementById('footerYear').textContent = new Date().getFullYear();
+    </script>
+</body>
+</html>
